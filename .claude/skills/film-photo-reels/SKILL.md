@@ -1,6 +1,6 @@
 ---
 name: film-photo-reels
-description: Makes vertical Instagram and TikTok reels from the user's own film photography scans, for their film photography account. Use whenever the user mentions their film account, analog photos, film scans, a roll of film, negatives, contact sheets, 35mm or 120, or asks for a reel, slideshow, hook, caption or posting ideas for their photos, even if they don't name this skill. Includes a script that builds the reel with synthesised shutter and film sounds, plus idea formats and caption rules. Not for their Egyptian riddle cartoon account.
+description: Makes vertical Instagram and TikTok reels from the user's own film scans and Fujifilm X-M5 digital photos, for their film photography account. Use whenever the user mentions their film account, their Fuji X-M5, film simulations, analog photos, film scans, a roll of film, negatives, contact sheets, 35mm or 120, or asks for a reel, slideshow, hook, caption or posting ideas for their photos, even if they don't name this skill. Includes a script that builds the reel with synthesised shutter and film sounds, plus idea formats and caption rules. Not for their Egyptian riddle cartoon account.
 ---
 
 # Film photo reels
@@ -18,6 +18,18 @@ Help the user turn film scans into reels. They are a photographer, not a program
 ## Starting
 
 You need the scans (5 to 10, best quality available), and ideally the camera, film stock and mood. If the scans are there, make a first version with sensible choices instead of asking a list of questions. Look at every photo before choosing a format or an order, and put the strongest one last, as the hero.
+
+## Fujifilm X-M5 photos
+
+The user also shoots a Fujifilm X-M5, which is digital. Its photos are welcome, but never pass them off as film.
+
+- If it isn't clear which photos are film and which are X-M5, ask. Don't guess from the look.
+- Label them truthfully: `--info "Fujifilm X-M5"`, plus the film simulation only if the user names it, as in "Fujifilm X-M5 / Classic Chrome simulation".
+- `story` suits them best. `roll` works with a hook that doesn't claim a film roll. Don't use `negative`: there was no negative.
+- For `guess`, always set the hook, because the default says "Guess the film": `--hook "Film or digital?" --answer "Digital: Fujifilm X-M5"`, or `--hook "Which film simulation?"`.
+- The same scene on film and on the X-M5 makes a strong comparison reel. Say which is which.
+- In captions, use tags such as `#fujifilm` and `#xm5`, not `#filmphotography` or `#35mm`, unless the reel also has film photos.
+- Leave the colours as the user gives them, as with scans.
 
 ## Formats
 
