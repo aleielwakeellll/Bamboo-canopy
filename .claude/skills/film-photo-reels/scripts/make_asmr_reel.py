@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, features
 W, H, FPS, R = 1080, 1920, 30, 48000
 BLACKOUT = .1  # seconds of black at each click
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
-SHOTS, HOOK, HOOK_NOTE, INFO, STARTS, RESULTS = [], None, None, None, [0], []
+SHOTS, PLACE, HOOK, INFO, STARTS, RESULTS = [], None, None, None, [0], []
 
 
 def font(size, words):
@@ -97,14 +97,35 @@ def result(s, last):
     x, y = (W - w) // 2, 800 - h // 2
     c.paste(im.resize((w, h), Image.LANCZOS), (x, y))
     base, right = y + h + 116, W - min(x, 90)
+    count = f"{s['n'] + 1}/{len(SHOTS)}"
+    f = font(60, count)
+    d.text((x + w, base), count, font=f, fill=s["color"], anchor="rs", **({"features": ["lnum"]} if features.check("raqm") else {}))
     if s.get("text"):
-        base = write(d, s["text"], x, right, base, 100, s["color"]) + 74
+        base = write(d, s["text"], x, x + w - 120, base, 100, s["color"]) + 74
     quiet = tuple(round(v + (255 - v) * .25) for v in s["color"])
     if s.get("note"):
         base = write(d, s["note"], x, right, base, 50, quiet) + 84
     if last and INFO:
         write(d, INFO, x, right, base, 40, quiet)
     return c
+
+
+def cover(c, colour):
+    """The opening title: the place as wide as the screen allows, the rest under it."""
+    shade = Image.fromarray(np.tile(np.interp(np.arange(H), [0, 600, 960], [120, 95, 0]).astype("uint8")[:, None], (1, W)))
+    c.paste((8, 6, 5), mask=shade)
+    d, base = ImageDraw.Draw(c), 400
+    if PLACE:
+        f = font(400, PLACE)
+        l, t, r, b = d.textbbox((0, 0), PLACE, font=f, anchor="ls")
+        size = min(480, int(400 * 900 / (r - l)))
+        f = font(size, PLACE)
+        l, t, r, b = d.textbbox((0, 0), PLACE, font=f, anchor="ls")
+        base = 315 - t  # low enough to survive the crop on a profile grid
+        d.text(((W - r - l) / 2, base), PLACE, font=f, fill=colour, anchor="ls")
+        base += max(b, 0) + 150
+    if HOOK:
+        write(d, HOOK, 106, 986, base, 136, colour)
 
 
 def frame(k):
@@ -116,13 +137,11 @@ def frame(k):
     if any(c - 1e-6 <= u < c + BLACKOUT - 1e-6 for c in s["at"]):
         return Image.new("RGB", (W, H), (6, 5, 5)).tobytes()
     z = (u - (s["at"][0] - .68)) / .42  # focus rolls in, slips a little, then locks
-    blur = 30 if z <= 0 else 0 if z >= 1 else 30 * (1 - z / .55) ** 1.5 if z < .55 else 7 * np.sin(np.pi * (z - .55) / .45)
+    most = 16 if i == 0 else 30  # the first frame is often the cover, so keep its subject recognisable
+    blur = most if z <= 0 else 0 if z >= 1 else most * (1 - z / .55) ** 1.5 if z < .55 else 7 * np.sin(np.pi * (z - .55) / .45)
     c = soft(s["im"], view(s, u), blur)
-    if i == 0 and HOOK:
-        d = ImageDraw.Draw(c)
-        base = write(d, HOOK, 90, 990, 470, 136, s["hook_color"])
-        if HOOK_NOTE:
-            write(d, HOOK_NOTE, 94, 990, base + 82, 56, s["hook_color"])
+    if i == 0 and (PLACE or HOOK):
+        cover(c, s["hook_color"])
     return c.tobytes()
 
 
@@ -183,18 +202,19 @@ def soundtrack(path, n):
 
 
 def main():
-    global HOOK, HOOK_NOTE, INFO
+    global PLACE, HOOK, INFO
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("story", type=Path)
     p.add_argument("--out", default="reel.mp4")
+    p.add_argument("--cover", help="also save the sharp opening frame as a picture")
     a = p.parse_args()
     j = json.loads(a.story.read_text(encoding="utf-8"))
-    HOOK, HOOK_NOTE, INFO = j.get("hook"), j.get("hook_note"), j.get("info")
+    PLACE, HOOK, INFO = j.get("place"), j.get("hook"), j.get("info")
     for n, s in enumerate(j["shots"]):
         s["n"], s["im"] = n, ImageOps.exif_transpose(Image.open(a.story.parent / s["photo"])).convert("RGB")
         s["im"].thumbnail((4000, 4000), Image.LANCZOS)
         s.setdefault("center", [.5, .5]); s.setdefault("zoom", 1.08); s.setdefault("seconds", 2.7)
-        first = 1.35 if n == 0 and HOOK else 1.0 if s["seconds"] >= 3 else .8
+        first = 1.35 if n == 0 and (PLACE or HOOK) else 1.0 if s["seconds"] >= 3 else .8
         s["at"] = [first + .3 * i for i in range(s.get("clicks", 1))]
         if s["seconds"] < s["at"][-1] + 1:
             sys.exit(f"{s['photo']}: too short to see the photo; use at least {s['at'][-1] + 1:.1f} seconds")
@@ -204,6 +224,8 @@ def main():
         STARTS.append(STARTS[-1] + s["seconds"])
     RESULTS.extend(result(s, s is SHOTS[-1]) for s in SHOTS)
     N = round(STARTS[-1] * FPS)
+    if a.cover:
+        Image.frombytes("RGB", (W, H), frame(round((SHOTS[0]["at"][0] - .1) * FPS))).save(a.cover)
     with tempfile.TemporaryDirectory() as d:
         soundtrack(d + "/s.wav", round(N / FPS * R))
         ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", d + "/s.wav",

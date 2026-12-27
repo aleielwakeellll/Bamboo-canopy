@@ -36,21 +36,21 @@ The user also shoots a Fujifilm X-M5, which is digital. Its photos are welcome, 
 The user tried many looks and loves this one, so **use it by default** unless they ask for something else. Each scene fills the screen out of focus, comes into focus, the shutter clicks and the screen goes black for a moment, then the whole photo appears over its own dark, blurred background with a short title and one small line of text. The sound is close camera clicks, with no music.
 
 ```
-python3 scripts/make_asmr_reel.py story.json --out reel.mp4
+python3 scripts/make_asmr_reel.py story.json --out reel.mp4 --cover cover.png
 ```
 
 ```json
-{"hook": "GEM on X-M5", "info": "Grand Egyptian Museum", "shots": [
-  {"photo": "mask.jpg", "text": "Framing", "note": "A frame inside a frame.", "center": [0.5, 0.5], "zoom": 1.16, "seconds": 3.7},
+{"place": "GEM", "hook": "on X-M5", "info": "Grand Egyptian Museum", "shots": [
+  {"photo": "mask.jpg", "text": "Framing", "center": [0.5, 0.5], "zoom": 1.16, "seconds": 3.7},
   {"photo": "pyramid.jpg", "text": "Scale", "note": "People show how big a place is.", "seconds": 4.5, "clicks": 3}]}
 ```
 
 - Only `photo` is required. Paths are relative to the JSON file. `center` (0 to 1) and `zoom` choose the full-screen view before the click: put the subject there, and keep strangers' faces out of close-ups.
 - The text colour is taken from each photo. Set `color` only when another colour from that photo reads better.
-- `hook` shows over the first scene. `info` is a small line under the last photo.
+- The cover is the first scene with `place` very large and `hook` under it; keep `place` short. Send `--cover` too, for the user to upload as the cover. Each photo is numbered automatically (1/6, 2/6...). `info` is a small line under the last photo.
 - Order: the strongest photo first, the second strongest last, and quick ones in between. Give the strong ones 3 to 4.5 seconds and 2 or 3 clicks, the others about 2.7 seconds. Aim for 6 photos and under 20 seconds.
 - Drop near-duplicates only, and tell the user which one you left out.
-- **The words follow one professional topic.** Open with only `[place] on X-M5` (or the film camera): the user removed the second line that `hook_note` adds, so name the topic in the caption instead. Under each photo, `text` is a one-word title and `note` one short, useful sentence. The user chose this over jokes. Composition is the first topic; light, architecture, materials or how the photo was taken also fit. Use a new topic for each reel, and only say what the photo really shows.
+- **The words follow one professional topic.** Under each photo goes only a one-word `text` title. Give a `note`, one short sentence, to the last photo alone: the user removed the others. No jokes. Name the topic in the caption, not on the cover. Composition is the first topic; light, architecture, materials or how the photo was taken also fit. Use a new topic for each reel, and only say what the photo really shows.
 - The shutter recording needs credit. Put this in the caption: `Shutter sound: horsthorstensen (Freesound), CC BY-SA 3.0, edited`.
 
 What the user rejected, so don't bring it back: colour swatches (they look machine-made), joke captions, film burns, flying zooms, sliding pieces, small photos on plain pages, very fast slideshows of similar photos, background music, and computer-made shutter sounds.
