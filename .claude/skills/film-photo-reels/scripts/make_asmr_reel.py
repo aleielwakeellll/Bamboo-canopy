@@ -29,12 +29,12 @@ def write(d, words, left, right, y, size, colour):
     """Up to two balanced lines between left and right; y is the first baseline."""
     rtl = any("\u0590" <= c <= "\u08ff" for c in words)
     extra = {"direction": "rtl"} if rtl else {"features": ["lnum"]} if features.check("raqm") else {}
-    named = re.sub(r"(?<=[A-Z0-9])-(?=[A-Z0-9])", "\u2212", words)
-    if named != words and extra.get("features"):  # the font's own hyphen is slanted and sits low in names like X-M5
-        words, extra = named, {"features": ["lnum", "case"]}
     while True:
         f = font(size, words)
-        wide = lambda s: d.textlength(s, font=f, **extra)
+        # the font's hyphen is slanted and low in names like X-M5, so a short straight one is drawn there
+        parts = lambda s: [s] if rtl else re.split(r"(?<=[A-Z0-9])-(?=[A-Z0-9])", s)
+        gap = size * .28
+        wide = lambda s: sum(d.textlength(q, font=f, **extra) for q in parts(s)) + gap * (len(parts(s)) - 1)
         lines = words.split("\n")
         if len(lines) == 1 and wide(words) > right - left:
             w = words.split()
@@ -44,7 +44,13 @@ def write(d, words, left, right, y, size, colour):
             break
         size -= 4
     for i, s in enumerate(lines):
-        d.text((right if rtl else left, y + i * round(size * .95)), s, font=f, fill=colour, anchor="rs" if rtl else "ls", **extra)
+        x, base = right if rtl else left, y + i * round(size * .95)
+        for n, q in enumerate(parts(s)):
+            if n:
+                d.rectangle((round(x + size * .05), round(base - size * .34), round(x + size * .23), round(base - size * .34) + max(1, round(size * .038))), fill=colour)
+                x += gap
+            d.text((x, base), q, font=f, fill=colour, anchor="rs" if rtl else "ls", **extra)
+            x += d.textlength(q, font=f, **extra)
     return y + (len(lines) - 1) * round(size * .95)
 
 

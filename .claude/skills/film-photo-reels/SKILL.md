@@ -40,7 +40,7 @@ python3 scripts/make_asmr_reel.py story.json --out reel.mp4
 ```
 
 ```json
-{"hook": "GEM on X-M5", "hook_note": "Six notes on composition", "info": "Grand Egyptian Museum", "shots": [
+{"hook": "GEM on X-M5", "info": "Grand Egyptian Museum", "shots": [
   {"photo": "mask.jpg", "text": "Framing", "note": "A frame inside a frame.", "center": [0.5, 0.5], "zoom": 1.16, "seconds": 3.7},
   {"photo": "pyramid.jpg", "text": "Scale", "note": "People show how big a place is.", "seconds": 4.5, "clicks": 3}]}
 ```
@@ -50,7 +50,7 @@ python3 scripts/make_asmr_reel.py story.json --out reel.mp4
 - `hook` shows over the first scene. `info` is a small line under the last photo.
 - Order: the strongest photo first, the second strongest last, and quick ones in between. Give the strong ones 3 to 4.5 seconds and 2 or 3 clicks, the others about 2.7 seconds. Aim for 6 photos and under 20 seconds.
 - Drop near-duplicates only, and tell the user which one you left out.
-- **The words follow one professional topic.** Open with `[place] on X-M5` (or the film camera), and name the topic in `hook_note`. Under each photo, `text` is a one-word title and `note` one short, useful sentence. The user chose this over jokes. Composition is the first topic; light, architecture, materials or how the photo was taken also fit. Use a new topic for each reel, and only say what the photo really shows.
+- **The words follow one professional topic.** Open with only `[place] on X-M5` (or the film camera): the user removed the second line that `hook_note` adds, so name the topic in the caption instead. Under each photo, `text` is a one-word title and `note` one short, useful sentence. The user chose this over jokes. Composition is the first topic; light, architecture, materials or how the photo was taken also fit. Use a new topic for each reel, and only say what the photo really shows.
 - The shutter recording needs credit. Put this in the caption: `Shutter sound: horsthorstensen (Freesound), CC BY-SA 3.0, edited`.
 
 What the user rejected, so don't bring it back: colour swatches (they look machine-made), joke captions, film burns, flying zooms, sliding pieces, small photos on plain pages, very fast slideshows of similar photos, background music, and computer-made shutter sounds.
