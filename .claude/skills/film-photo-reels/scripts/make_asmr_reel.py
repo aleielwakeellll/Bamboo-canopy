@@ -101,17 +101,17 @@ def result(s, last):
     w, h = round(im.width * k), round(im.height * k)
     x, y = (W - w) // 2, 800 - h // 2
     c.paste(im.resize((w, h), Image.LANCZOS), (x, y))
-    base, right = y + h + 96, W - min(x, 90)
+    base, right = y + h + 82, W - min(x, 90)
     count = f"{s['n'] + 1}/{len(SHOTS)}"
-    f = font(42, count)
+    f = font(34, count)
     d.text((x + w, base), count, font=f, fill=s["color"], anchor="rs", **({"features": ["lnum"]} if features.check("raqm") else {}))
     if s.get("text"):
-        base = write(d, s["text"], x, x + w - 120, base, 100, s["color"]) + 74
+        base = write(d, s["text"], x, x + w - 120, base, 76, s["color"]) + 58
     quiet = tuple(round(v + (255 - v) * .25) for v in s["color"])
     if s.get("note"):
-        base = write(d, s["note"], x, right, base, 50, quiet) + 84
+        base = write(d, s["note"], x, right, base, 40, quiet) + 66
     if last and INFO:
-        write(d, INFO, x, right, base, 40, quiet)
+        write(d, INFO, x, right, base, 34, quiet)
     return c
 
 
