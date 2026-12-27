@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, features
 W, H, FPS, R = 1080, 1920, 30, 48000
 BLACKOUT = .1  # seconds of black at each click
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
-SHOTS, HOOK, SUBTITLE, INFO, STARTS, RESULTS = [], None, None, None, [0], []
+SHOTS, HOOK, SUBTITLE, INFO, FRAME, STARTS, RESULTS = [], None, None, None, 0, [0], []
 
 
 def font(size, words):
@@ -97,10 +97,14 @@ def result(s, last):
     im = s["im"]
     c = soft(im, view(s, 0), 46).point(lambda v: int(v * .42))
     d = ImageDraw.Draw(c)
-    k = min(960 / im.width, 960 / im.height)
+    k = min((960 - 2 * FRAME) / im.width, (960 - 2 * FRAME) / im.height)
     w, h = round(im.width * k), round(im.height * k)
     x, y = (W - w) // 2, 800 - h // 2
     c.paste(im.resize((w, h), Image.LANCZOS), (x, y))
+    if FRAME:  # a white border like a print; the text lines up with its outer edge
+        ready, (w, h, x, y) = c.crop((x, y, x + w, y + h)), (w + 2 * FRAME, h + 2 * FRAME, x - FRAME, y - FRAME)
+        d.rectangle((x, y, x + w - 1, y + h - 1), fill=(246, 244, 239))
+        c.paste(ready, (x + FRAME, y + FRAME))
     base, right = y + h + 82, W - min(x, 90)
     count = f"{s['n'] + 1}/{len(SHOTS)}"
     f = font(34, count)
@@ -199,14 +203,14 @@ def soundtrack(path, n):
 
 
 def main():
-    global HOOK, SUBTITLE, INFO
+    global HOOK, SUBTITLE, INFO, FRAME
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("story", type=Path)
     p.add_argument("--out", default="reel.mp4")
     p.add_argument("--cover", help="also save the sharp opening frame as a picture")
     a = p.parse_args()
     j = json.loads(a.story.read_text(encoding="utf-8"))
-    HOOK, SUBTITLE, INFO = j.get("hook"), j.get("subtitle"), j.get("info")
+    HOOK, SUBTITLE, INFO, FRAME = j.get("hook"), j.get("subtitle"), j.get("info"), int(j.get("frame", 0))
     for n, s in enumerate(j["shots"]):
         s["n"], s["im"] = n, ImageOps.exif_transpose(Image.open(a.story.parent / s["photo"])).convert("RGB")
         s["im"].thumbnail((4000, 4000), Image.LANCZOS)

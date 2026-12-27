@@ -49,6 +49,7 @@ python3 scripts/make_asmr_reel.py story.json --out reel.mp4 --cover cover.png
 - The text colour is taken from each photo. Set `color` only when another colour from that photo reads better.
 - The cover is the first scene with `hook` on one line and a small `subtitle` under it, such as the full name of the place. The user doesn't want the title larger, or the cover without a subtitle. Send `--cover` too, for the user to upload as the cover. Each photo is numbered automatically (1/6, 2/6...). `info` is a small line under the last photo.
 - Order: the strongest photo first, the second strongest last, and quick ones in between. Give the strong ones 3 to 4.5 seconds and 2 or 3 clicks, the others about 2.7 seconds. Aim for 6 photos and under 20 seconds.
+- `"frame": 20` at the top level puts a white border, like a print, around each photo and keeps the blurred background. It is off by default; the user is trying it out.
 - Drop near-duplicates only, and tell the user which one you left out.
 - **The words follow one professional topic.** Under each photo goes only a one-word `text` title. Give a `note`, one short sentence, to the last photo alone: the user removed the others. No jokes. Name the topic in the caption, not on the cover. Composition is the first topic; light, architecture, materials or how the photo was taken also fit. Use a new topic for each reel, and only say what the photo really shows.
 - The shutter recording needs credit. Put this in the caption: `Shutter sound: horsthorstensen (Freesound), CC BY-SA 3.0, edited`.
