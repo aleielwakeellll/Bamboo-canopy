@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""Photography ASMR reel: each scene comes into focus, the shutter clicks, the whole photo appears.
+
+usage: make_asmr_reel.py story.json --out reel.mp4      (the JSON format is in SKILL.md)
+"""
+import argparse, json, subprocess, sys, tempfile, wave
+from multiprocessing import get_context
+from pathlib import Path
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, features
+
+W, H, FPS, R = 1080, 1920, 30, 48000
+BLACKOUT = .1  # seconds of black at each click
+ASSETS = Path(__file__).resolve().parent.parent / "assets"
+SHOTS, HOOK, INFO, STARTS, RESULTS = [], None, None, [0], []
+
+
+def font(size, words):
+    if any("\u0590" <= c <= "\u08ff" for c in words):
+        if not features.check("raqm"):
+            sys.exit("Arabic text needs Pillow with raqm support, or the letters come out disconnected.")
+        return ImageFont.truetype(str(ASSETS / "Amiri-Bold.ttf"), round(size * .85))
+    f = ImageFont.truetype(str(ASSETS / "CormorantGaramond.ttf"), size)
+    f.set_variation_by_axes([500])
+    return f
+
+
+def write(d, words, left, right, y, size, colour):
+    """Up to two balanced lines between left and right; y is the first baseline."""
+    rtl = any("\u0590" <= c <= "\u08ff" for c in words)
+    extra = {"direction": "rtl"} if rtl else {"features": ["lnum"]} if features.check("raqm") else {}
+    while True:
+        f = font(size, words)
+        wide = lambda s: d.textlength(s, font=f, **extra)
+        lines = words.split("\n")
+        if len(lines) == 1 and wide(words) > right - left:
+            w = words.split()
+            cuts = [(" ".join(w[:i]), " ".join(w[i:])) for i in range(1, len(w))]
+            lines = min(cuts, key=lambda c: max(map(wide, c))) if cuts else lines
+        if size <= 40 or max(map(wide, lines)) <= right - left:
+            break
+        size -= 4
+    for i, s in enumerate(lines):
+        d.text((right if rtl else left, y + i * round(size * .95)), s, font=f, fill=colour, anchor="rs" if rtl else "ls", **extra)
+    return y + (len(lines) - 1) * round(size * .95)
+
+
+def text_colour(im):
+    """A colour taken from the photo itself, lightened only if it would be hard to read."""
+    s = im.copy()
+    s.thumbnail((200, 200))
+    a = np.asarray(s, dtype=float).reshape(-1, 3)
+    light = a @ [.299, .587, .114]
+    lo, hi = np.percentile(light, [70, 95])
+    a = a[(light >= lo) & (light <= hi)]
+    weight = a.max(1) - a.min(1) + 8
+    c = (a * weight[:, None]).sum(0) / weight.sum()
+    while c @ [.299, .587, .114] < 190:
+        c = c + (255 - c) * .06
+    return tuple(int(v) for v in c)
+
+
+def view(s, t):
+    """The full-screen crop, with the small sway of someone holding a camera."""
+    im, q = s["im"], t + s["n"] * 5.1
+    w = min(im.width, im.height * W / H) / s["zoom"]
+    m = w / 690
+    cx = s["center"][0] * im.width + m * (3 * np.sin(2.07 * q) + 1.4 * np.sin(5.47 * q + 1))
+    cy = s["center"][1] * im.height + m * (2.6 * np.sin(1.76 * q + 2) + 1.2 * np.sin(4.65 * q))
+    h = w * H / W
+    x, y = max(0, min(cx - w / 2, im.width - w)), max(0, min(cy - h / 2, im.height - h))
+    return x, y, min(x + w, im.width), min(y + h, im.height)
+
+
+def soft(im, box, blur):
+    if blur < .6:
+        return im.resize((W, H), Image.BICUBIC, box=box)
+    d = 4 if blur > 9 else 2 if blur > 3 else 1
+    return im.resize((W // d, H // d), Image.BICUBIC, box=box).filter(ImageFilter.GaussianBlur(float(blur) / d)).resize((W, H), Image.BICUBIC)
+
+
+def result(s, last):
+    im = s["im"]
+    c = soft(im, view(s, 0), 46).point(lambda v: int(v * .42))
+    d = ImageDraw.Draw(c)
+    k = min((700 if im.height > im.width else 960) / im.width, 1050 / im.height)
+    w, h = round(im.width * k), round(im.height * k)
+    x, y = (W - w) // 2, 880 - h // 2
+    c.paste(im.resize((w, h), Image.LANCZOS), (x, y))
+    base = y + h + 112
+    if s.get("text"):
+        base = write(d, s["text"], min(x, 190), W - min(x, 190), base, 92, s["color"]) + 74
+    if last and INFO:
+        write(d, INFO, min(x, 190), W - min(x, 190), base, 42, s["color"])
+    return c
+
+
+def frame(k):
+    t = k / FPS
+    i = max(j for j in range(len(SHOTS)) if t >= STARTS[j] - 1e-6)
+    s, u = SHOTS[i], t - STARTS[i]
+    if u >= s["at"][-1] + BLACKOUT - 1e-6:
+        return RESULTS[i].tobytes()
+    if any(c - 1e-6 <= u < c + BLACKOUT - 1e-6 for c in s["at"]):
+        return Image.new("RGB", (W, H), (6, 5, 5)).tobytes()
+    z = (u - (s["at"][0] - .68)) / .42  # focus rolls in, slips a little, then locks
+    blur = 30 if z <= 0 else 0 if z >= 1 else 30 * (1 - z / .55) ** 1.5 if z < .55 else 7 * np.sin(np.pi * (z - .55) / .45)
+    c = soft(s["im"], view(s, u), blur)
+    if i == 0 and HOOK:
+        write(ImageDraw.Draw(c), HOOK, 90, 990, 500, 128, s["hook_color"])
+    return c.tobytes()
+
+
+def soundtrack(path, n):
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(ASSETS / "camera-shutter.oga"), "-ac", "2", "-ar", str(R), "-f", "f32le", "-"],
+                         capture_output=True, check=True).stdout
+    rec = np.frombuffer(raw, np.float32).reshape(-1, 2).astype(float)
+
+    def cut(a, b, fade, f0=1800, gain=1.6):
+        """One part of the recording, with its close, crisp detail brought forward."""
+        z = rec[int(a * R):int(b * R)].copy()
+        f, g = int(fade * R), int(.0015 * R)
+        z[-f:] *= np.linspace(1, 0, f)[:, None]
+        z[:g] *= np.linspace(0, 1, g)[:, None]
+        q = np.fft.rfftfreq(len(z), 1 / R)[:, None]
+        z = np.fft.irfft(np.fft.rfft(z, axis=0) * (1 + gain * (q / f0) ** 2 / (1 + (q / f0) ** 2)) / (1 + (q / 15000) ** 8), len(z), axis=0)
+        return z / abs(z).max()
+
+    def pitch(z, r):
+        q = np.arange(0, len(z) - 1, r)
+        return np.stack([np.interp(q, np.arange(len(z)), z[:, c]) for c in (0, 1)], 1)
+
+    full, short = cut(.062, .385, .03), cut(.062, .236, .012)
+    tick_a, tick_b = cut(.078, .1, .014, 3000, 2), cut(.196, .214, .012, 3000, 2)
+    rng, x = np.random.default_rng(12), np.zeros((n + R, 2))
+
+    def add(z, t, gain, pan=0.):
+        i = int(t * R)
+        z = z[:max(0, len(x) - i)]
+        x[i:i + len(z)] += z * gain * np.array([1 - max(0, pan), 1 + min(0, pan)])
+
+    m = int(.4 * R)
+    q, f = np.arange(m) / R, np.maximum(np.fft.rfftfreq(m, 1 / R), 1)
+    for i, s in enumerate(SHOTS):
+        t0, c0, side = STARTS[i], s["at"][0], -.55 if i % 2 else .5
+        t = t0 + .08
+        while t < t0 + c0 - .7:  # dial
+            add(pitch(tick_a if rng.random() < .6 else tick_b, rng.uniform(1.25, 1.7)), t, rng.uniform(.22, .33), side)
+            t += rng.uniform(.1, .17)
+        ring = np.fft.irfft(np.fft.rfft(rng.normal(size=(m, 2)), axis=0) * np.exp(-(np.log(f / 1500) / .6) ** 2)[:, None], m, axis=0)
+        add(ring / abs(ring).max() * (np.sin(np.pi * q / .4) ** 1.5 * (1 + .5 * np.sin(2 * np.pi * 27 * q)))[:, None], t0 + c0 - .68, .1, -side * .4)
+        add(pitch(tick_b, 1.1), t0 + c0 - .25, .38)  # half press
+        for j, c in enumerate(s["at"]):
+            add(full if j == len(s["at"]) - 1 else short, t0 + c - .012, rng.uniform(.78, .86), rng.uniform(-.08, .08))
+        if s["seconds"] - s["at"][-1] > 1.7:  # a small extra sound on the long ones
+            for d in (.9, 1.03):
+                add(pitch(tick_a, .82), t0 + s["at"][-1] + d, .24, -side)
+    f = np.fft.rfftfreq(n, 1 / R)[:, None]
+    room = np.fft.irfft(np.fft.rfft(rng.normal(size=(n, 2)), axis=0) / (1 + (f / 220) ** 1.3) * (f > 40), n, axis=0)
+    x = x[:n] + room / room.std() * 10 ** (-47 / 20)
+    k = int(.6 * R)
+    x[-k:] *= np.linspace(1, 0, k)[:, None]
+    x = np.tanh(1.25 * x)
+    x *= .89 / abs(x).max()
+    with wave.open(path, "wb") as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(R)
+        w.writeframes((x * 32767).astype("<i2").tobytes())
+
+
+def main():
+    global HOOK, INFO
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("story", type=Path)
+    p.add_argument("--out", default="reel.mp4")
+    a = p.parse_args()
+    j = json.loads(a.story.read_text(encoding="utf-8"))
+    HOOK, INFO = j.get("hook"), j.get("info")
+    for n, s in enumerate(j["shots"]):
+        s["n"], s["im"] = n, ImageOps.exif_transpose(Image.open(a.story.parent / s["photo"])).convert("RGB")
+        s["im"].thumbnail((4000, 4000), Image.LANCZOS)
+        s.setdefault("center", [.5, .5]); s.setdefault("zoom", 1.08); s.setdefault("seconds", 2.7)
+        first = 1.35 if n == 0 and HOOK else 1.0 if s["seconds"] >= 3 else .8
+        s["at"] = [first + .3 * i for i in range(s.get("clicks", 1))]
+        if s["seconds"] < s["at"][-1] + 1:
+            sys.exit(f"{s['photo']}: too short to see the photo; use at least {s['at'][-1] + 1:.1f} seconds")
+        s["color"] = tuple(int(s["color"].lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)) if s.get("color") else text_colour(s["im"])
+        s["hook_color"] = tuple(round(v + (255 - v) * .45) for v in s["color"])
+        SHOTS.append(s)
+        STARTS.append(STARTS[-1] + s["seconds"])
+    RESULTS.extend(result(s, s is SHOTS[-1]) for s in SHOTS)
+    N = round(STARTS[-1] * FPS)
+    with tempfile.TemporaryDirectory() as d:
+        soundtrack(d + "/s.wav", round(N / FPS * R))
+        ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", d + "/s.wav",
+                               "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-crf", "16", "-preset", "fast", "-pix_fmt", "yuv420p",
+                               "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", a.out], stdin=subprocess.PIPE)
+        with get_context("fork").Pool() as pool:  # workers are forked, so they share the loaded photos
+            for b in pool.imap(frame, range(N), 4):
+                ff.stdin.write(b)
+        ff.stdin.close()
+        if ff.wait():
+            sys.exit("ffmpeg could not write the video")
+    print(f"{a.out}: {N / FPS:.1f} seconds; text colours " + " ".join("#%02x%02x%02x" % s["color"] for s in SHOTS))
+
+
+if __name__ == "__main__":
+    main()

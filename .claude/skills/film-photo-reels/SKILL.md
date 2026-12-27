@@ -1,6 +1,6 @@
 ---
 name: film-photo-reels
-description: Makes vertical Instagram and TikTok reels from the user's own film scans and Fujifilm X-M5 digital photos, for their film photography account. Use whenever the user mentions their film account, their Fuji X-M5, film simulations, analog photos, film scans, a roll of film, negatives, contact sheets, 35mm or 120, or asks for a reel, slideshow, hook, caption or posting ideas for their photos, even if they don't name this skill. Includes a script that builds the reel with synthesised shutter and film sounds, plus idea formats and caption rules. Not for their Egyptian riddle cartoon account.
+description: Makes vertical Instagram and TikTok reels from the user's own film scans and Fujifilm X-M5 digital photos, for their film photography account. Use whenever the user mentions their film account, their Fuji X-M5, film simulations, analog photos, film scans, a roll of film, negatives, contact sheets, 35mm or 120, or asks for a reel, slideshow, hook, caption or posting ideas for their photos, even if they don't name this skill. Includes scripts that build the reel, above all a photography ASMR style with real shutter clicks, plus idea formats and caption rules. Not for their Egyptian riddle cartoon account.
 ---
 
 # Film photo reels
@@ -11,7 +11,7 @@ Help the user turn film scans into reels. They are a photographer, not a program
 
 - **The photo is the point.** Never recolour, sharpen, denoise, retouch or crop a scan unless asked. Grain and colour are why people shoot film. The script shows every photo whole.
 - **Never invent facts.** Camera, film stock, place and story come only from the user. If one is missing, leave it out or ask.
-- **Free tools only** unless the user agrees to spend. The sounds are synthesised, so there is no music licence to worry about.
+- **Free tools only** unless the user agrees to spend. There is no music, so no music licence to worry about; the ASMR style only needs its shutter credit.
 - Don't use AI to alter the photos or add things to them. A film audience cares about authenticity.
 - You can't hear the result or post it. Say so, and ask the user to check the sound.
 
@@ -31,7 +31,31 @@ The user also shoots a Fujifilm X-M5, which is digital. Its photos are welcome, 
 - In captions, use tags such as `#fujifilm` and `#xm5`, not `#filmphotography` or `#35mm`, unless the reel also has film photos.
 - Leave the colours as the user gives them, as with scans.
 
-## Formats
+## Main style: photography ASMR
+
+The user tried many looks and loves this one, so **use it by default** unless they ask for something else. Each scene fills the screen out of focus, comes into focus, the shutter clicks and the screen goes black for a moment, then the whole photo appears over its own dark, blurred background with one short line of text. The sound is close camera clicks, with no music.
+
+```
+python3 scripts/make_asmr_reel.py story.json --out reel.mp4
+```
+
+```json
+{"hook": "This face is\n3,300 years old", "info": "Fujifilm X-M5", "shots": [
+  {"photo": "mask.jpg", "text": "and he still draws a crowd.", "center": [0.5, 0.5], "zoom": 1.16, "seconds": 3.6},
+  {"photo": "pyramid.jpg", "text": "yes. it is.", "seconds": 4.4, "clicks": 3}]}
+```
+
+- Only `photo` is required. Paths are relative to the JSON file. `center` (0 to 1) and `zoom` choose the full-screen view before the click: put the subject there, and keep strangers' faces out of close-ups.
+- The text colour is taken from each photo. Set `color` only when another colour from that photo reads better.
+- `hook` shows over the first scene. `info` is a small line under the last photo.
+- Order: the strongest photo first, the second strongest last, and quick ones in between. Give the strong ones 3 to 4.5 seconds and 2 or 3 clicks, the others about 2.7 seconds. Aim for 6 photos and under 20 seconds.
+- Drop near-duplicates only, and tell the user which one you left out.
+- **The words are the creative part.** Write one small story across the photos: short, lower case, a little funny, like a person talking. Let the last two photos be a set-up and an answer ("wait. is that..." / "yes. it is."). Every line must be true of what the photo shows.
+- The shutter recording needs credit. Put this in the caption: `Shutter sound: horsthorstensen (Freesound), CC BY-SA 3.0, edited`.
+
+What the user rejected, so don't bring it back: colour swatches (they look machine-made), film burns, flying zooms, sliding pieces, small photos on plain pages, very fast slideshows of similar photos, background music, and computer-made shutter sounds.
+
+## Other formats
 
 | Style | What happens | Good for |
 |---|---|---|
