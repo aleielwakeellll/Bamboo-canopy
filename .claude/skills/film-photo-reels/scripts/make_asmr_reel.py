@@ -45,6 +45,11 @@ def write(d, words, left, right, y, size, colour):
         size -= 4
     for i, s in enumerate(lines):
         x, base = right if rtl else left, y + i * round(size * .95)
+        if not rtl:  # start every size of text at the same visible edge, not at the font's built-in gap
+            ink = Image.new("L", (size * 2, size * 2))
+            ImageDraw.Draw(ink).text((size // 2, size * 3 // 2), parts(s)[0][:1], font=f, fill=255, anchor="ls", **extra)
+            box = ink.point(lambda v: 255 * (v > 100)).getbbox()
+            x -= box[0] - size // 2 if box else 0
         for n, q in enumerate(parts(s)):
             if n:
                 d.rectangle((round(x + size * .05), round(base - size * .34), round(x + size * .23), round(base - size * .34) + max(1, round(size * .038))), fill=colour)
@@ -115,9 +120,9 @@ def cover(c, colour):
     shade = Image.fromarray(np.tile(np.interp(np.arange(H), [0, 500, 800], [110, 85, 0]).astype("uint8")[:, None], (1, W)))
     c.paste((8, 6, 5), mask=shade)
     d = ImageDraw.Draw(c)
-    base = write(d, HOOK, 60, 990, 440, 136, colour)
+    base = write(d, HOOK, 66, 990, 440, 136, colour)
     if SUBTITLE:
-        write(d, SUBTITLE, 65, 990, base + 80, 54, colour)
+        write(d, SUBTITLE, 66, 990, base + 80, 54, colour)
 
 
 def frame(k):
