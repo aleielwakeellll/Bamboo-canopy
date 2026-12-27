@@ -96,9 +96,9 @@ def result(s, last):
     w, h = round(im.width * k), round(im.height * k)
     x, y = (W - w) // 2, 800 - h // 2
     c.paste(im.resize((w, h), Image.LANCZOS), (x, y))
-    base, right = y + h + 116, W - min(x, 90)
+    base, right = y + h + 96, W - min(x, 90)
     count = f"{s['n'] + 1}/{len(SHOTS)}"
-    f = font(60, count)
+    f = font(42, count)
     d.text((x + w, base), count, font=f, fill=s["color"], anchor="rs", **({"features": ["lnum"]} if features.check("raqm") else {}))
     if s.get("text"):
         base = write(d, s["text"], x, x + w - 120, base, 100, s["color"]) + 74
@@ -115,9 +115,9 @@ def cover(c, colour):
     shade = Image.fromarray(np.tile(np.interp(np.arange(H), [0, 500, 800], [110, 85, 0]).astype("uint8")[:, None], (1, W)))
     c.paste((8, 6, 5), mask=shade)
     d = ImageDraw.Draw(c)
-    base = write(d, HOOK, 90, 990, 440, 136, colour)
+    base = write(d, HOOK, 60, 990, 440, 136, colour)
     if SUBTITLE:
-        write(d, SUBTITLE, 95, 990, base + 80, 54, colour)
+        write(d, SUBTITLE, 65, 990, base + 80, 54, colour)
 
 
 def frame(k):
