@@ -41,7 +41,7 @@ python3 scripts/make_asmr_reel.py story.json --out reel.mp4
 
 ```json
 {"hook": "GEM on X-M5", "hook_note": "Six notes on composition", "info": "Grand Egyptian Museum", "shots": [
-  {"photo": "mask.jpg", "text": "Framing", "note": "Let the room point to the subject.", "center": [0.5, 0.5], "zoom": 1.16, "seconds": 3.7},
+  {"photo": "mask.jpg", "text": "Framing", "note": "A frame inside a frame.", "center": [0.5, 0.5], "zoom": 1.16, "seconds": 3.7},
   {"photo": "pyramid.jpg", "text": "Scale", "note": "People show how big a place is.", "seconds": 4.5, "clicks": 3}]}
 ```
 

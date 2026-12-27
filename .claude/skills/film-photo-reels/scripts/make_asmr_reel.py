@@ -3,7 +3,7 @@
 
 usage: make_asmr_reel.py story.json --out reel.mp4      (the JSON format is in SKILL.md)
 """
-import argparse, json, subprocess, sys, tempfile, wave
+import argparse, json, re, subprocess, sys, tempfile, wave
 from multiprocessing import get_context
 from pathlib import Path
 import numpy as np
@@ -29,6 +29,9 @@ def write(d, words, left, right, y, size, colour):
     """Up to two balanced lines between left and right; y is the first baseline."""
     rtl = any("\u0590" <= c <= "\u08ff" for c in words)
     extra = {"direction": "rtl"} if rtl else {"features": ["lnum"]} if features.check("raqm") else {}
+    named = re.sub(r"(?<=[A-Z0-9])-(?=[A-Z0-9])", "\u2212", words)
+    if named != words and extra.get("features"):  # the font's own hyphen is slanted and sits low in names like X-M5
+        words, extra = named, {"features": ["lnum", "case"]}
     while True:
         f = font(size, words)
         wide = lambda s: d.textlength(s, font=f, **extra)
