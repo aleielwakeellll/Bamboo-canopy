@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, features
 W, H, FPS, R = 1080, 1920, 30, 48000
 BLACKOUT = .1  # seconds of black at each click
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
-SHOTS, HOOK, INFO, STARTS, RESULTS = [], None, None, [0], []
+SHOTS, HOOK, HOOK_NOTE, INFO, STARTS, RESULTS = [], None, None, None, [0], []
 
 
 def font(size, words):
@@ -83,15 +83,18 @@ def result(s, last):
     im = s["im"]
     c = soft(im, view(s, 0), 46).point(lambda v: int(v * .42))
     d = ImageDraw.Draw(c)
-    k = min((700 if im.height > im.width else 960) / im.width, 1050 / im.height)
+    k = min(960 / im.width, 960 / im.height)
     w, h = round(im.width * k), round(im.height * k)
-    x, y = (W - w) // 2, 880 - h // 2
+    x, y = (W - w) // 2, 800 - h // 2
     c.paste(im.resize((w, h), Image.LANCZOS), (x, y))
-    base = y + h + 112
+    base, right = y + h + 116, W - min(x, 90)
     if s.get("text"):
-        base = write(d, s["text"], min(x, 190), W - min(x, 190), base, 92, s["color"]) + 74
+        base = write(d, s["text"], x, right, base, 100, s["color"]) + 74
+    quiet = tuple(round(v + (255 - v) * .25) for v in s["color"])
+    if s.get("note"):
+        base = write(d, s["note"], x, right, base, 50, quiet) + 84
     if last and INFO:
-        write(d, INFO, min(x, 190), W - min(x, 190), base, 42, s["color"])
+        write(d, INFO, x, right, base, 40, quiet)
     return c
 
 
@@ -107,7 +110,10 @@ def frame(k):
     blur = 30 if z <= 0 else 0 if z >= 1 else 30 * (1 - z / .55) ** 1.5 if z < .55 else 7 * np.sin(np.pi * (z - .55) / .45)
     c = soft(s["im"], view(s, u), blur)
     if i == 0 and HOOK:
-        write(ImageDraw.Draw(c), HOOK, 90, 990, 500, 128, s["hook_color"])
+        d = ImageDraw.Draw(c)
+        base = write(d, HOOK, 90, 990, 470, 136, s["hook_color"])
+        if HOOK_NOTE:
+            write(d, HOOK_NOTE, 94, 990, base + 82, 56, s["hook_color"])
     return c.tobytes()
 
 
@@ -168,13 +174,13 @@ def soundtrack(path, n):
 
 
 def main():
-    global HOOK, INFO
+    global HOOK, HOOK_NOTE, INFO
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("story", type=Path)
     p.add_argument("--out", default="reel.mp4")
     a = p.parse_args()
     j = json.loads(a.story.read_text(encoding="utf-8"))
-    HOOK, INFO = j.get("hook"), j.get("info")
+    HOOK, HOOK_NOTE, INFO = j.get("hook"), j.get("hook_note"), j.get("info")
     for n, s in enumerate(j["shots"]):
         s["n"], s["im"] = n, ImageOps.exif_transpose(Image.open(a.story.parent / s["photo"])).convert("RGB")
         s["im"].thumbnail((4000, 4000), Image.LANCZOS)
