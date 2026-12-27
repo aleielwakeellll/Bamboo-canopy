@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, features
 W, H, FPS, R = 1080, 1920, 30, 48000
 BLACKOUT = .1  # seconds of black at each click
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
-SHOTS, PLACE, HOOK, INFO, STARTS, RESULTS = [], None, None, None, [0], []
+SHOTS, HOOK, SUBTITLE, INFO, STARTS, RESULTS = [], None, None, None, [0], []
 
 
 def font(size, words):
@@ -111,21 +111,13 @@ def result(s, last):
 
 
 def cover(c, colour):
-    """The opening title: the place as wide as the screen allows, the rest under it."""
-    shade = Image.fromarray(np.tile(np.interp(np.arange(H), [0, 600, 960], [120, 95, 0]).astype("uint8")[:, None], (1, W)))
+    """The opening title and its small subtitle, low enough to survive the crop on a profile grid."""
+    shade = Image.fromarray(np.tile(np.interp(np.arange(H), [0, 500, 800], [110, 85, 0]).astype("uint8")[:, None], (1, W)))
     c.paste((8, 6, 5), mask=shade)
-    d, base = ImageDraw.Draw(c), 400
-    if PLACE:
-        f = font(400, PLACE)
-        l, t, r, b = d.textbbox((0, 0), PLACE, font=f, anchor="ls")
-        size = min(480, int(400 * 900 / (r - l)))
-        f = font(size, PLACE)
-        l, t, r, b = d.textbbox((0, 0), PLACE, font=f, anchor="ls")
-        base = 315 - t  # low enough to survive the crop on a profile grid
-        d.text(((W - r - l) / 2, base), PLACE, font=f, fill=colour, anchor="ls")
-        base += max(b, 0) + 150
-    if HOOK:
-        write(d, HOOK, 106, 986, base, 136, colour)
+    d = ImageDraw.Draw(c)
+    base = write(d, HOOK, 90, 990, 440, 136, colour)
+    if SUBTITLE:
+        write(d, SUBTITLE, 95, 990, base + 80, 54, colour)
 
 
 def frame(k):
@@ -140,7 +132,7 @@ def frame(k):
     most = 16 if i == 0 else 30  # the first frame is often the cover, so keep its subject recognisable
     blur = most if z <= 0 else 0 if z >= 1 else most * (1 - z / .55) ** 1.5 if z < .55 else 7 * np.sin(np.pi * (z - .55) / .45)
     c = soft(s["im"], view(s, u), blur)
-    if i == 0 and (PLACE or HOOK):
+    if i == 0 and HOOK:
         cover(c, s["hook_color"])
     return c.tobytes()
 
@@ -202,19 +194,19 @@ def soundtrack(path, n):
 
 
 def main():
-    global PLACE, HOOK, INFO
+    global HOOK, SUBTITLE, INFO
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("story", type=Path)
     p.add_argument("--out", default="reel.mp4")
     p.add_argument("--cover", help="also save the sharp opening frame as a picture")
     a = p.parse_args()
     j = json.loads(a.story.read_text(encoding="utf-8"))
-    PLACE, HOOK, INFO = j.get("place"), j.get("hook"), j.get("info")
+    HOOK, SUBTITLE, INFO = j.get("hook"), j.get("subtitle"), j.get("info")
     for n, s in enumerate(j["shots"]):
         s["n"], s["im"] = n, ImageOps.exif_transpose(Image.open(a.story.parent / s["photo"])).convert("RGB")
         s["im"].thumbnail((4000, 4000), Image.LANCZOS)
         s.setdefault("center", [.5, .5]); s.setdefault("zoom", 1.08); s.setdefault("seconds", 2.7)
-        first = 1.35 if n == 0 and (PLACE or HOOK) else 1.0 if s["seconds"] >= 3 else .8
+        first = 1.35 if n == 0 and HOOK else 1.0 if s["seconds"] >= 3 else .8
         s["at"] = [first + .3 * i for i in range(s.get("clicks", 1))]
         if s["seconds"] < s["at"][-1] + 1:
             sys.exit(f"{s['photo']}: too short to see the photo; use at least {s['at'][-1] + 1:.1f} seconds")

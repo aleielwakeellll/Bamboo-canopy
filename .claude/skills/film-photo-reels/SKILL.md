@@ -40,14 +40,14 @@ python3 scripts/make_asmr_reel.py story.json --out reel.mp4 --cover cover.png
 ```
 
 ```json
-{"place": "GEM", "hook": "on X-M5", "info": "Grand Egyptian Museum", "shots": [
+{"hook": "GEM on X-M5", "subtitle": "Grand Egyptian Museum", "shots": [
   {"photo": "mask.jpg", "text": "Framing", "center": [0.5, 0.5], "zoom": 1.16, "seconds": 3.7},
   {"photo": "pyramid.jpg", "text": "Scale", "note": "People show how big a place is.", "seconds": 4.5, "clicks": 3}]}
 ```
 
 - Only `photo` is required. Paths are relative to the JSON file. `center` (0 to 1) and `zoom` choose the full-screen view before the click: put the subject there, and keep strangers' faces out of close-ups.
 - The text colour is taken from each photo. Set `color` only when another colour from that photo reads better.
-- The cover is the first scene with `place` very large and `hook` under it; keep `place` short. Send `--cover` too, for the user to upload as the cover. Each photo is numbered automatically (1/6, 2/6...). `info` is a small line under the last photo.
+- The cover is the first scene with `hook` on one line and a small `subtitle` under it, such as the full name of the place. The user doesn't want the title larger, or the cover without a subtitle. Send `--cover` too, for the user to upload as the cover. Each photo is numbered automatically (1/6, 2/6...). `info` is a small line under the last photo.
 - Order: the strongest photo first, the second strongest last, and quick ones in between. Give the strong ones 3 to 4.5 seconds and 2 or 3 clicks, the others about 2.7 seconds. Aim for 6 photos and under 20 seconds.
 - Drop near-duplicates only, and tell the user which one you left out.
 - **The words follow one professional topic.** Under each photo goes only a one-word `text` title. Give a `note`, one short sentence, to the last photo alone: the user removed the others. No jokes. Name the topic in the caption, not on the cover. Composition is the first topic; light, architecture, materials or how the photo was taken also fit. Use a new topic for each reel, and only say what the photo really shows.
