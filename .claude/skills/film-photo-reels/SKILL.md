@@ -1,6 +1,6 @@
 ---
 name: film-photo-reels
-description: Makes vertical Instagram and TikTok reels from the user's own film scans and Fujifilm X-M5 digital photos, for their film photography account. Use whenever the user mentions their film account, their Fuji X-M5, film simulations, analog photos, film scans, a roll of film, negatives, contact sheets, 35mm or 120, or asks for a reel, slideshow, hook, caption or posting ideas for their photos, even if they don't name this skill. Includes scripts that build the reel, above all a photography ASMR style with real shutter clicks, plus idea formats and caption rules. Not for their Egyptian riddle cartoon account.
+description: Makes vertical Instagram and TikTok reels from the user's own film scans and Fujifilm X-M5 digital photos, for their film photography account. Use whenever the user mentions their film account, their Fuji X-M5, film simulations, analog photos, film scans, a roll of film, negatives, contact sheets, 35mm or 120, or asks for a reel, slideshow, hook, caption or posting ideas for their photos, even if they don't name this skill. Also use it to find a photo's colour palette. Includes scripts that build the reel, above all a photography ASMR style with real shutter clicks, plus idea formats and caption rules. Not for their Egyptian riddle cartoon account.
 ---
 
 # Film photo reels
@@ -46,15 +46,50 @@ python3 scripts/make_asmr_reel.py story.json --out reel.mp4 --cover cover.png
 ```
 
 - Only `photo` is required. Paths are relative to the JSON file. `center` (0 to 1) and `zoom` choose the full-screen view before the click: put the subject there, and keep strangers' faces out of close-ups.
-- The text colour is taken from each photo. Set `color` only when another colour from that photo reads better.
 - The cover is the first scene with `hook` on one line and a small `subtitle` under it, such as the full name of the place. The user doesn't want the title larger, or the cover without a subtitle. Send `--cover` too, for the user to upload as the cover. Each photo is numbered automatically (1/6, 2/6...). `info` is a small line under the last photo.
 - Order: the strongest photo first, the second strongest last, and quick ones in between. Give the strong ones 3 to 4.5 seconds and 2 or 3 clicks, the others about 2.7 seconds. Aim for 6 photos and under 20 seconds.
-- `"frame": 20` at the top level puts a white border, like a print, around each photo and keeps the blurred background. It is off by default; the user is trying it out.
 - Drop near-duplicates only, and tell the user which one you left out.
 - **The words follow one professional topic.** Under each photo goes only a one-word `text` title. Give a `note`, one short sentence, to the last photo alone: the user removed the others. No jokes. Name the topic in the caption, not on the cover. Composition is the first topic; light, architecture, materials or how the photo was taken also fit. Use a new topic for each reel, and only say what the photo really shows.
 - The shutter recording needs credit. Put this in the caption: `Shutter sound: horsthorstensen (Freesound), CC BY-SA 3.0, edited`.
 
-What the user rejected, so don't bring it back: colour swatches (they look machine-made), joke captions, film burns, flying zooms, sliding pieces, small photos on plain pages, very fast slideshows of similar photos, background music, and computer-made shutter sounds.
+### Settings
+
+The defaults are the user's final version, so change one only when asked, by adding `"style": {...}` at the top level of the story file:
+
+| Setting | Default | Choices |
+|---|---|---|
+| `frame` | `"thin"` | `"none"`; `"thin"` white border like a print; `"polaroid"` with title and number on the white part |
+| `numbers` | `true` | `false` hides 1/6, 2/6... |
+| `cover_size`, `subtitle_size` | 136, 54 | cover title and the small line under it |
+| `title_size`, `note_size`, `number_size` | 76, 40, 34 | text under each photo |
+| `font`, `font_weight` | Cormorant Garamond, 500 | any .ttf path; weight 300 to 700 for the bundled font |
+| `arabic_font` | Amiri Bold | any Arabic .ttf path; used by itself for Arabic text |
+
+Both fonts are in `assets/` with their licences, so nothing needs installing. Text lines up on its visible left edge, and hyphens in names like X-M5 are drawn short and straight. In Arabic, titles start on the right; keep the cover title and subtitle in one language.
+
+`--preview pages.png` saves one picture of the cover and all pages in seconds: check it before making the video. `--silent` leaves the sound out. After a render, compare small differences on the full-size cover: letters shouldn't touch a bright edge in the photo; move `center` slightly if they do.
+
+### Colour palette
+
+```
+python3 scripts/palette.py photo1.jpg photo2.jpg --chart palette.png
+```
+
+It lists each photo's main colours (hex, name, share of the photo) and a readable text colour. The reel uses that text colour by itself. To choose another from the list, set `"color": "#becbd8"` on that shot; pick a light one. Send the chart when the user asks about a photo's colours, but don't put swatches or colour names in the reel: they asked for those to go.
+
+### Song
+
+The default is no music. If the user wants a calm song, suggest two or three real, slow, instrumental ones, and have them add it inside Instagram or TikTok, where it is licensed: song at about 10 to 15%, original sound at 100%, so the clicks stay in front. Don't put a commercial song into the file.
+
+### Caption, hashtags and time
+
+- Caption: simple, lower case, like a person. A short first line that makes people look ("look closely at 5/6"), one line with the place and camera, a tiny question, then the shutter credit. No advert tone and no invented story.
+- Hashtags: at most 5, which is Instagram's limit: place, camera brand, camera model, style, country. They help search more than reach, so put the place and camera in the caption too.
+- Time: ask which day, then look up that day with a connected scheduling tool (Metricool has a best time tool) in Africa/Cairo time. Say if the data isn't from this account; the riddle account is a different one. The user's own Instagram Insights beat any general advice.
+
+### Rejected
+
+What the user rejected, so don't bring it back: colour swatches in the reel (they look machine-made), jokes on the photos, a very large cover title, a sentence under every photo, film burns, flying zooms, sliding pieces, small photos on plain pages, very fast slideshows of similar photos, background music mixed into the file, and computer-made shutter sounds.
 
 ## Other formats
 

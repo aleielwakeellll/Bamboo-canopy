@@ -8,20 +8,29 @@ from multiprocessing import get_context
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, features
+from palette import for_text, palette
 
 W, H, FPS, R = 1080, 1920, 30, 48000
 BLACKOUT = .1  # seconds of black at each click
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
-SHOTS, HOOK, SUBTITLE, INFO, FRAME, STARTS, RESULTS = [], None, None, None, 0, [0], []
+SHOTS, HOOK, SUBTITLE, INFO, STARTS, RESULTS = [], None, None, None, [0], []
+# every look setting and its default; a story file can change any of them under "style"
+STYLE = {"frame": "thin", "numbers": True, "font": None, "font_weight": 500, "arabic_font": None,
+         "cover_size": 136, "subtitle_size": 54, "title_size": 76, "note_size": 40, "number_size": 34}
+FRAMES = {"none": (0, 0), "thin": (20, 20), "polaroid": (26, 150)}  # white border: sides and top, bottom
 
 
 def font(size, words):
     if any("\u0590" <= c <= "\u08ff" for c in words):
         if not features.check("raqm"):
             sys.exit("Arabic text needs Pillow with raqm support, or the letters come out disconnected.")
-        return ImageFont.truetype(str(ASSETS / "Amiri-Bold.ttf"), round(size * .85))
-    f = ImageFont.truetype(str(ASSETS / "CormorantGaramond.ttf"), size)
-    f.set_variation_by_axes([500])
+        return ImageFont.truetype(str(STYLE["arabic_font"] or ASSETS / "Amiri-Bold.ttf"), round(size * .85))
+    f = ImageFont.truetype(str(STYLE["font"] or ASSETS / "CormorantGaramond.ttf"), size)
+    try:
+        axes = f.get_variation_axes()
+    except OSError:
+        return f  # not a variable font, so it has one weight
+    f.set_variation_by_axes([STYLE["font_weight"] if x["name"] in (b"Weight", "Weight") else x["default"] for x in axes])
     return f
 
 
@@ -59,21 +68,6 @@ def write(d, words, left, right, y, size, colour):
     return y + (len(lines) - 1) * round(size * .95)
 
 
-def text_colour(im):
-    """A colour taken from the photo itself, lightened only if it would be hard to read."""
-    s = im.copy()
-    s.thumbnail((200, 200))
-    a = np.asarray(s, dtype=float).reshape(-1, 3)
-    light = a @ [.299, .587, .114]
-    lo, hi = np.percentile(light, [70, 95])
-    a = a[(light >= lo) & (light <= hi)]
-    weight = a.max(1) - a.min(1) + 8
-    c = (a * weight[:, None]).sum(0) / weight.sum()
-    while c @ [.299, .587, .114] < 190:
-        c = c + (255 - c) * .06
-    return tuple(int(v) for v in c)
-
-
 def view(s, t):
     """The full-screen crop, with the small sway of someone holding a camera."""
     im, q = s["im"], t + s["n"] * 5.1
@@ -97,23 +91,32 @@ def result(s, last):
     im = s["im"]
     c = soft(im, view(s, 0), 46).point(lambda v: int(v * .42))
     d = ImageDraw.Draw(c)
-    k = min((960 - 2 * FRAME) / im.width, (960 - 2 * FRAME) / im.height)
-    w, h = round(im.width * k), round(im.height * k)
+    side, foot = FRAMES[STYLE["frame"]]
+    k = min((960 - 2 * side) / im.width, (960 - side - foot) / im.height)
+    pw, ph = round(im.width * k), round(im.height * k)
+    w, h = pw + 2 * side, ph + side + foot
     x, y = (W - w) // 2, 800 - h // 2
-    c.paste(im.resize((w, h), Image.LANCZOS), (x, y))
-    if FRAME:  # a white border like a print; the text lines up with its outer edge
-        ready, (w, h, x, y) = c.crop((x, y, x + w, y + h)), (w + 2 * FRAME, h + 2 * FRAME, x - FRAME, y - FRAME)
+    if side:  # a white border like a print; the text lines up with its outer edge
         d.rectangle((x, y, x + w - 1, y + h - 1), fill=(246, 244, 239))
-        c.paste(ready, (x + FRAME, y + FRAME))
-    base, right = y + h + 82, W - min(x, 90)
-    count = f"{s['n'] + 1}/{len(SHOTS)}"
-    f = font(34, count)
-    d.text((x + w, base), count, font=f, fill=s["color"], anchor="rs", **({"features": ["lnum"]} if features.check("raqm") else {}))
+    c.paste(im.resize((pw, ph), Image.LANCZOS), (x + side, y + side))
+    title, number = STYLE["title_size"], STYLE["number_size"]
+    base, right, l, m, ink = y + h + 6 + title, W - min(x, 90), x, x + w, s["color"]
+    inside = STYLE["frame"] == "polaroid"
+    if inside:  # title and number go on the white part, in a dark shade of the photo's colour
+        base, l, m = y + h - foot // 2 + round(title * .32), x + side, x + w - side
+        ink = tuple(round(v * .32) for v in s["color"])
+    flip = any("\u0590" <= ch <= "\u08ff" for ch in s.get("text", ""))  # Arabic titles start on the right
+    room = 120 if STYLE["numbers"] else 0
+    if STYLE["numbers"]:
+        count = f"{s['n'] + 1}/{len(SHOTS)}"
+        d.text((l if flip else m, base), count, font=font(number, count), fill=ink, anchor="ls" if flip else "rs", **({"features": ["lnum"]} if features.check("raqm") else {}))
     if s.get("text"):
-        base = write(d, s["text"], x, x + w - 120, base, 76, s["color"]) + 58
+        base = write(d, s["text"], l + (room if flip else 0), m - (0 if flip else room), base, title, ink) + 18 + STYLE["note_size"]
+    if inside:
+        base = y + h + 32 + STYLE["note_size"]
     quiet = tuple(round(v + (255 - v) * .25) for v in s["color"])
     if s.get("note"):
-        base = write(d, s["note"], x, right, base, 40, quiet) + 66
+        base = write(d, s["note"], x, right, base, STYLE["note_size"], quiet) + 66
     if last and INFO:
         write(d, INFO, x, right, base, 34, quiet)
     return c
@@ -124,9 +127,9 @@ def cover(c, colour):
     shade = Image.fromarray(np.tile(np.interp(np.arange(H), [0, 500, 800], [110, 85, 0]).astype("uint8")[:, None], (1, W)))
     c.paste((8, 6, 5), mask=shade)
     d = ImageDraw.Draw(c)
-    base = write(d, HOOK, 66, 990, 440, 136, colour)
+    base = write(d, HOOK, 66, 990, 440, STYLE["cover_size"], colour)
     if SUBTITLE:
-        write(d, SUBTITLE, 66, 990, base + 80, 54, colour)
+        write(d, SUBTITLE, 66, 990, base + 26 + STYLE["subtitle_size"], STYLE["subtitle_size"], colour)
 
 
 def frame(k):
@@ -203,14 +206,22 @@ def soundtrack(path, n):
 
 
 def main():
-    global HOOK, SUBTITLE, INFO, FRAME
+    global HOOK, SUBTITLE, INFO
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("story", type=Path)
     p.add_argument("--out", default="reel.mp4")
     p.add_argument("--cover", help="also save the sharp opening frame as a picture")
+    p.add_argument("--preview", help="only save one picture of the cover and every page, to check quickly before making the video")
+    p.add_argument("--silent", action="store_true", help="no sound, for when a song will be added in the app")
     a = p.parse_args()
     j = json.loads(a.story.read_text(encoding="utf-8"))
-    HOOK, SUBTITLE, INFO, FRAME = j.get("hook"), j.get("subtitle"), j.get("info"), int(j.get("frame", 0))
+    HOOK, SUBTITLE, INFO = j.get("hook"), j.get("subtitle"), j.get("info")
+    style = j.get("style", {})
+    if set(style) - set(STYLE):
+        sys.exit(f"unknown style setting: {', '.join(set(style) - set(STYLE))}; choose from {', '.join(STYLE)}")
+    if style.get("frame", "thin") not in FRAMES:
+        sys.exit(f"frame must be one of {', '.join(FRAMES)}")
+    STYLE.update({k: a.story.parent / v if k in ("font", "arabic_font") and v else v for k, v in style.items()})
     for n, s in enumerate(j["shots"]):
         s["n"], s["im"] = n, ImageOps.exif_transpose(Image.open(a.story.parent / s["photo"])).convert("RGB")
         s["im"].thumbnail((4000, 4000), Image.LANCZOS)
@@ -219,7 +230,7 @@ def main():
         s["at"] = [first + .3 * i for i in range(s.get("clicks", 1))]
         if s["seconds"] < s["at"][-1] + 1:
             sys.exit(f"{s['photo']}: too short to see the photo; use at least {s['at'][-1] + 1:.1f} seconds")
-        s["color"] = tuple(int(s["color"].lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)) if s.get("color") else text_colour(s["im"])
+        s["color"] = tuple(int(s["color"].lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)) if s.get("color") else for_text(palette(s["im"].copy()))
         s["hook_color"] = tuple(round(v + (255 - v) * .45) for v in s["color"])
         SHOTS.append(s)
         STARTS.append(STARTS[-1] + s["seconds"])
@@ -227,11 +238,18 @@ def main():
     N = round(STARTS[-1] * FPS)
     if a.cover:
         Image.frombytes("RGB", (W, H), frame(round((SHOTS[0]["at"][0] - .1) * FPS))).save(a.cover)
+    if a.preview:
+        pages = [Image.frombytes("RGB", (W, H), frame(round((SHOTS[0]["at"][0] - .1) * FPS)))] + RESULTS
+        sheet = Image.new("RGB", (366 * len(pages) - 6, 640), (128, 128, 128))
+        for n, c in enumerate(pages):
+            sheet.paste(c.resize((360, 640), Image.LANCZOS), (366 * n, 0))
+        sheet.save(a.preview)
+        return print(a.preview)
     with tempfile.TemporaryDirectory() as d:
         soundtrack(d + "/s.wav", round(N / FPS * R))
         ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", d + "/s.wav",
                                "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-crf", "16", "-preset", "fast", "-pix_fmt", "yuv420p",
-                               "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", a.out], stdin=subprocess.PIPE)
+                               "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", *(["-an"] if a.silent else ["-c:a", "aac", "-b:a", "256k"]), "-movflags", "+faststart", a.out], stdin=subprocess.PIPE)
         with get_context("fork").Pool() as pool:  # workers are forked, so they share the loaded photos
             for b in pool.imap(frame, range(N), 4):
                 ff.stdin.write(b)
