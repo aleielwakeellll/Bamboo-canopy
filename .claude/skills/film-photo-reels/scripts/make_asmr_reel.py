@@ -11,6 +11,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, features
 from palette import for_text, palette
 
 W, H, FPS, R = 1080, 1920, 30, 48000
+EDGE = 100  # keep words and photos this far from the sides: tall phones zoom in and hide about 51 px on each
 BLACKOUT = .1  # seconds of black at each click
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 SHOTS, HOOK, SUBTITLE, INFO, STARTS, RESULTS = [], None, None, None, [0], []
@@ -92,7 +93,7 @@ def result(s, last):
     c = soft(im, view(s, 0), 46).point(lambda v: int(v * .42))
     d = ImageDraw.Draw(c)
     side, foot = FRAMES[STYLE["frame"]]
-    k = min((960 - 2 * side) / im.width, (960 - side - foot) / im.height)
+    k = min((W - 2 * EDGE - 2 * side) / im.width, (960 - side - foot) / im.height)
     pw, ph = round(im.width * k), round(im.height * k)
     w, h = pw + 2 * side, ph + side + foot
     x, y = (W - w) // 2, 800 - h // 2
@@ -100,7 +101,7 @@ def result(s, last):
         d.rectangle((x, y, x + w - 1, y + h - 1), fill=(246, 244, 239))
     c.paste(im.resize((pw, ph), Image.LANCZOS), (x + side, y + side))
     title, number = STYLE["title_size"], STYLE["number_size"]
-    base, right, l, m, ink = y + h + 6 + title, W - min(x, 90), x, x + w, s["color"]
+    base, right, l, m, ink = y + h + 6 + title, W - min(x, EDGE), x, x + w, s["color"]
     inside = STYLE["frame"] == "polaroid"
     if inside:  # title and number go on the white part, in a dark shade of the photo's colour
         base, l, m = y + h - foot // 2 + round(title * .32), x + side, x + w - side
@@ -127,9 +128,9 @@ def cover(c, colour):
     shade = Image.fromarray(np.tile(np.interp(np.arange(H), [0, 500, 800], [110, 85, 0]).astype("uint8")[:, None], (1, W)))
     c.paste((8, 6, 5), mask=shade)
     d = ImageDraw.Draw(c)
-    base = write(d, HOOK, 66, 990, 440, STYLE["cover_size"], colour)
+    base = write(d, HOOK, EDGE, W - EDGE, 440, STYLE["cover_size"], colour)
     if SUBTITLE:
-        write(d, SUBTITLE, 66, 990, base + 26 + STYLE["subtitle_size"], STYLE["subtitle_size"], colour)
+        write(d, SUBTITLE, EDGE, W - EDGE, base + 26 + STYLE["subtitle_size"], STYLE["subtitle_size"], colour)
 
 
 def frame(k):
@@ -248,7 +249,7 @@ def main():
     with tempfile.TemporaryDirectory() as d:
         soundtrack(d + "/s.wav", round(N / FPS * R))
         ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", d + "/s.wav",
-                               "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-crf", "16", "-preset", "fast", "-pix_fmt", "yuv420p",
+                               "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-crf", "10", "-preset", "medium", "-maxrate", "30M", "-bufsize", "60M", "-pix_fmt", "yuv420p",
                                "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", *(["-an"] if a.silent else ["-c:a", "aac", "-b:a", "256k"]), "-movflags", "+faststart", a.out], stdin=subprocess.PIPE)
         with get_context("fork").Pool() as pool:  # workers are forked, so they share the loaded photos
             for b in pool.imap(frame, range(N), 4):

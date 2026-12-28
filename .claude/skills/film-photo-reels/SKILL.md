@@ -67,6 +67,8 @@ The defaults are the user's final version, so change one only when asked, by add
 
 Both fonts are in `assets/` with their licences, so nothing needs installing. Text lines up on its visible left edge, and hyphens in names like X-M5 are drawn short and straight. In Arabic, titles start on the right; keep the cover title and subtitle in one language.
 
+Tall phones show a reel zoomed in about 23%, hiding some 51 px on each side, so the script keeps everything 100 px in. Don't place anything closer to the edge. Instagram also softens fine grain; have the user turn on "Upload at highest quality" before uploading the original file.
+
 `--preview pages.png` saves one picture of the cover and all pages in seconds: check it before making the video. `--silent` leaves the sound out. After a render, compare small differences on the full-size cover: letters shouldn't touch a bright edge in the photo; move `center` slightly if they do.
 
 ### Colour palette
